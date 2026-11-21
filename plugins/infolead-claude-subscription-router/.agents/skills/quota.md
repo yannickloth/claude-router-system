@@ -1,7 +1,7 @@
 ---
 name: quota
 description: Show quota status, usage forecast, and overnight work schedule
-model: haiku
+model: proxy/sergeant
 tools: Bash, Read
 ---
 

@@ -342,7 +342,7 @@ Create file: `.claude/agents/haiku-pre-router.md`
 ---
 name: haiku-pre-router
 description: Fast mechanical pre-router that handles simple requests directly and escalates complex/ambiguous requests to sonnet router. Uses rule-based escalation checklist.
-model: haiku
+model: proxy/sergeant
 tools: Read, Glob, Grep, Task
 ---
 
@@ -540,7 +540,7 @@ Create file: `.claude/agents/work-coordinator.md`
 ---
 name: work-coordinator
 description: Manages parallel work distribution with WIP limits and completion prioritization. Ensures bounded parallelism and prevents work abandonment.
-model: sonnet
+model: proxy/warrant-officer
 tools: Read, Write, Bash, Task
 ---
 

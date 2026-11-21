@@ -1,7 +1,7 @@
 ---
 name: overnight
 description: Queue work for overnight execution to maximize quota utilization
-model: haiku
+model: proxy/sergeant
 tools: Bash, Read, Write
 permissionMode: acceptEdits
 ---
