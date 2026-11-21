@@ -1,7 +1,7 @@
 ---
 name: strategy-advisor
 description: Analyzes execution cost/benefit trade-offs and recommends optimal execution strategy (direct, propose-review, draft-then-evaluate, or partitioned) based on task volume, mechanical complexity, context homogeneity, and API pricing models. Use after router identifies agent but before execution.
-model: sonnet
+model: proxy/warrant-officer
 tools: Read, Grep, Glob
 ---
 

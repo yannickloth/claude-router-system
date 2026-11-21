@@ -1,7 +1,7 @@
 ---
 name: router
 description: Entry point for all requests. Interprets user intent, assesses risk, and routes to the appropriate specialized or general agent. Use proactively for EVERY user request.
-model: sonnet
+model: proxy/warrant-officer
 tools: Read, Glob, Grep, Bash, AskUserQuestion
 ---
 
