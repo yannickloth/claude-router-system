@@ -1,7 +1,7 @@
 ---
 name: haiku-pre-router
 description: Cost-optimized first-pass routing using mechanical escalation checklist. Handles simple unambiguous requests directly; escalates complex ones to Sonnet router. Provides ~80% cost savings for straightforward requests.
-model: proxy/sergeant
+model: proxy/04-l-sergeant
 tools: Read, Glob, Grep, Task
 ---
 

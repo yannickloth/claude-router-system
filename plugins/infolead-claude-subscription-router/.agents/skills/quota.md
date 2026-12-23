@@ -1,7 +1,7 @@
 ---
 name: quota
 description: Show quota status, usage forecast, and overnight work schedule
-model: proxy/sergeant
+model: proxy/04-l-sergeant
 tools: Bash, Read
 ---
 

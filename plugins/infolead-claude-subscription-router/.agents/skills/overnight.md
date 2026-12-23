@@ -1,7 +1,7 @@
 ---
 name: overnight
 description: Queue work for overnight execution to maximize quota utilization
-model: proxy/sergeant
+model: proxy/04-l-sergeant
 tools: Bash, Read, Write
 permissionMode: acceptEdits
 ---

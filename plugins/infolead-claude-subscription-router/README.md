@@ -736,7 +736,7 @@ Create `.claude/agents/my-agent.md`:
 ---
 name: my-domain-agent
 description: Handles X domain tasks with Y capabilities. Use when user requests Z.
-model: proxy/warrant-officer
+model: proxy/08-l-warrant-officer
 tools: Read, Edit, Write, Bash
 ---
 

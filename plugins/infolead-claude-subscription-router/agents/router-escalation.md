@@ -1,7 +1,7 @@
 ---
 name: router-escalation
 description: Handles routing decisions when router is uncertain. Analyzes edge cases with deeper reasoning, determines the appropriate agent, and spawns it directly.
-model: proxy/lieutenant
+model: proxy/11-l-lieutenant
 tools: Read, Glob, Grep, Task, AskUserQuestion
 ---
 
