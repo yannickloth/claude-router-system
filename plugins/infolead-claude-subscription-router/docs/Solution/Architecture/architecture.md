@@ -342,7 +342,7 @@ Create file: `.claude/agents/haiku-pre-router.md`
 ---
 name: haiku-pre-router
 description: Fast mechanical pre-router that handles simple requests directly and escalates complex/ambiguous requests to sonnet router. Uses rule-based escalation checklist.
-model: proxy/04-l-sergeant
+model: proxy/08-l-warrant-officer
 tools: Read, Glob, Grep, Task
 ---
 

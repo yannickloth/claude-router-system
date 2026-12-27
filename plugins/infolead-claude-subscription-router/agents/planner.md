@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Design implementation plans for complex tasks with cost-aware batching strategies. Use when entering plan mode or when task requires multi-step planning before execution.
-model: proxy/08-l-warrant-officer
+model: proxy/11-l-lieutenant
 tools: Read, Glob, Grep
 ---
 
