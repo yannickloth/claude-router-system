@@ -1,6 +1,6 @@
 ---
 name: overnight
-description: Queue work for overnight execution to maximize quota utilization
+description: Queue work for unattended overnight execution on local single-slot ranks
 model: proxy/08-l-warrant-officer
 tools: Bash, Read, Write
 permissionMode: acceptEdits
@@ -8,13 +8,15 @@ permissionMode: acceptEdits
 
 # Overnight Work Queue Skill
 
-Queue asynchronous work (searches, analysis, batch processing) for overnight execution to maximize quota utilization.
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local fast lane (`proxy/08-l-warrant-officer`, Qwen4-35B-A3B). Both local ranks are free and single-slot sequential; Claude subscription pricing/quota figures in legacy notes below are historical and do not describe current local execution.
+
+Queue asynchronous work (searches, analysis, batch processing) for unattended overnight execution, respecting the local single-slot sequential ranks and time limits.
 
 ## How It Works
 
 When you queue work using `/overnight`, the system:
 1. Classifies the work as async-capable (must not require user interaction)
-2. Estimates quota usage and duration
+2. Estimates local passes (legacy quota field) and duration
 3. Adds to overnight queue with priority and dependencies
 4. Schedules for execution at 22:00 (10 PM) via systemd timer
 5. Results available in the morning via morning briefing hook
@@ -65,7 +67,7 @@ PROJECT_NAME="$(basename "$PROJECT_PATH")"
 # Generate work ID
 WORK_ID="t$(date +%s)"
 
-# Call Python temporal scheduler to add work to queue
+# Legacy --quota flag is kept for schema compatibility; it counts local passes.
 QUEUE_RESULT=$(python3 "$IMPL_DIR/temporal_scheduler.py" add \
     "$WORK_REQUEST" \
     --timing async \
@@ -88,12 +90,12 @@ if [ $? -eq 0 ]; then
   ID:          $WORK_ID
   Project:     $PROJECT_NAME ($PROJECT_PATH)
   Task:        $WORK_REQUEST
-  Estimated:   ~20 minutes, ~15 Sonnet messages
+  Estimated:   ~20 minutes, ~15 local passes (legacy quota field)
   Scheduled:   Tonight at 22:00
   Results:     $STATE_DIR/overnight-results/results-*.json
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Type '/quota' to see tonight's full overnight schedule
+Type '/quota' (legacy alias) to see tonight's local queue schedule
 
 EOF
 else
@@ -110,12 +112,12 @@ fi
   ID:          t1707862543
   Project:     claude-router-system
   Task:        Search for papers on mitochondrial dysfunction
-  Estimated:   ~20 minutes, ~15 Sonnet messages
+  Estimated:   ~20 minutes, ~15 local passes (legacy quota field)
   Scheduled:   Tonight at 22:00
   Results:     ~/.claude/.../overnight-results/t1707862543-results.json
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Type '/quota' to see tonight's full overnight schedule
+Type '/quota' (legacy alias) to see tonight's local queue schedule
 ```
 
 ## Notes

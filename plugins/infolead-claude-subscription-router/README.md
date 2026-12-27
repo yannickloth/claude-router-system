@@ -1,6 +1,8 @@
 # Infolead Claude Subscription Router
 
-**Intelligent routing architecture for Claude Code with IVP-compliant design, cost optimization, and specialized agent delegation.**
+> **Runtime model mapping (2026-12-27):** All active agents in this repository pin local LiteLLM proxy ranks. Legacy tier/agent names (`haiku-*`, `sonnet-*`, `opus-*`) are preserved as routing labels only: fast/mechanical agents run on `proxy/08-l-warrant-officer` (Qwen4 fast lane), and judgment/deep agents run on `proxy/11-l-lieutenant` (NemoChonk deep rank). Both ranks are free and single-slot sequential; Claude subscription pricing/quota figures in older product notes are historical.
+
+**Intelligent routing architecture for Claude Code with IVP-compliant design, single-slot scheduling, and specialized agent delegation.**
 
 **Plugin name:** `infolead-claude-subscription-router`
 
@@ -15,13 +17,13 @@
 - **Central router**: All requests flow through a single routing decision point
 - **Risk assessment**: Automatic evaluation of destructive operations and high-stakes changes
 - **Agent matching**: Routes to appropriate agent based on task complexity and domain
-- **Cost optimization**: Strategy advisor analyzes execution patterns for cost efficiency
+- **Scheduling optimization**: Strategy advisor plans sequential fast-lane/deep-rank passes
 - **Semantic caching**: Deduplication of similar requests with 40-50% hit rate
-- **Work coordination**: Parallel work tracking with completion guarantees
+- **Work coordination**: Sequential WIP=1 work queue tracking with completion guarantees
 
 ### 🎯 Domain Integration (Phase 3)
 - **Domain detection**: Automatic detection of project type (LaTeX, software-dev, knowledge-mgmt)
-- **Workflow management**: Domain-specific workflows with quality gates and parallelism settings
+- **Workflow management**: Domain-specific workflows with quality gates and sequential (WIP=1) execution
 - **Lazy context loading**: LRU-cached section-level file loading to minimize context overhead
 - **Context optimization**: 50k token budget for context, 150k for conversation
 
@@ -29,7 +31,7 @@
 - **Metrics collection**: Track performance across all 8 optimization solutions
 - **Daily/weekly reports**: Automated performance summaries with target assessment
 - **Monitoring hooks**: Routing audit, session state capture, morning briefing
-- **Usage tracking**: Agent invocation logging with duration, model tier, and cost estimates
+- **Usage tracking**: Agent invocation logging with duration, rank/lane, and pass counts
 - **Integration testing**: Comprehensive test suite for all components
 
 ### 🤖 Agent Hierarchy
@@ -37,12 +39,12 @@
 - **General agents**: `haiku-general`, `sonnet-general`, `opus-general`
 - **Project agents**: Add your own specialized agents to `.claude/agents/`
 
-### 💰 Cost Optimization
-- **Haiku pre-routing**: 30-40% escalation rate saves 60-70% quota
-- **Propose-review pattern**: Haiku proposes, Sonnet reviews for bulk mechanical edits
-- **Draft-then-evaluate pattern**: Haiku batch-drafts, Sonnet batch-evaluates for content generation (40-60% savings at batch 10+)
-- **Semantic deduplication**: 40-50% cache hit rate eliminates redundant work
-- **Break-even analysis**: Only use expensive models when justified
+### ⚡ Local Scheduling
+- **Model mapping**: `haiku-general` / `haiku-pre-router` → fast lane `proxy/08-l-warrant-officer`; `sonnet-general` / `opus-general` / `router-escalation` → deep rank `proxy/11-l-lieutenant`
+- **Propose-review pattern**: fast-lane draft + deep-rank review for bulk mechanical edits (one local pass at a time)
+- **Draft-then-evaluate pattern**: sequential fast-lane drafts + deep-rank batch evaluation
+- **Semantic deduplication**: cache repeated requests to avoid redundant passes
+- **Local ranks are free, single-slot sequential**: no subscription quota; paid ranks are explicit escalation only
 
 ### 🔀 Adaptive Orchestration (v1.6.0, Enhanced in v1.6.1)
 
@@ -75,7 +77,7 @@ Instead of applying universal multi-stage orchestration (interpret → plan → 
 **Performance Benefits:**
 
 - 12% average latency increase (vs 150% for universal multi-stage)
-- 12% average cost increase (vs 56% for universal multi-stage)
+- 12% average latency overhead (vs 56% for universal multi-stage; legacy measurement)
 - 15% accuracy improvement on complex requests
 - Maintained speed for simple requests
 
@@ -117,7 +119,7 @@ Work on multiple projects simultaneously without state corruption, with per-proj
 **Benefits:**
 
 ✅ No state corruption when switching projects
-✅ Accurate per-project cost tracking
+✅ Accurate per-project usage tracking
 ✅ Project-specific routing configuration
 ✅ Work on 5+ projects simultaneously
 ✅ Clean migration from v1.6.x
@@ -153,7 +155,7 @@ python3 implementation/adaptive_orchestrator.py --test
 Built on the **Independent Variation Principle** (IVP): separate concerns with different change drivers into independent units.
 
 - **Router** changes when: task understanding evolves
-- **Strategy-advisor** changes when: API pricing or optimization strategies change
+- **Strategy-advisor** changes when: local scheduling/capacity assumptions or optimization strategies change
 - **Agents** change when: their specific domain capabilities change
 
 **Reference:** [Independent Variation Principle (DOI 10.5281/zenodo.17677315)](https://doi.org/10.5281/zenodo.17677315)
@@ -524,7 +526,7 @@ User request
     ↓
 router (parse intent, assess risk, match agent)
     ↓
-strategy-advisor (cost/benefit analysis)
+strategy-advisor (pass/latency analysis)
     ↓
 selected agent (execute task)
     ↓
@@ -539,7 +541,7 @@ results returned to user
    - `sonnet-general`: Default for reasoning/analysis
    - `opus-general`: Complex reasoning, proofs, high-stakes
 
-### Cost Optimization Patterns
+### Sequential Pass Patterns
 
 **Direct execution:**
 ```
@@ -557,13 +559,13 @@ sonnet-general (review + apply)
 results
 ```
 
-**Break-even:** Haiku→Sonnet saves money when success rate > 60%
+**Scheduling rule:** fast-lane draft + deep-rank review pays off when avoided deep-rank rework outweighs the extra pass.
 
 **Draft-then-evaluate pattern** (for bulk content generation):
 ```
 router → strategy-advisor
        ↓
-haiku-general (batch draft N items, 0 Sonnet quota)
+haiku-general (batch draft N items, 0 deep-rank calls)
        ↓
 sonnet-general (batch evaluate all N in 1 message)
        ↓
@@ -572,7 +574,7 @@ sonnet-general (fix rejects only)
 results
 ```
 
-**Break-even:** Profitable when acceptance rate > 1/N (batch 10: >10%, batch 50: >2%)
+**Batch rule:** beneficial when acceptance rate > 1/N (batch 10: >10%, batch 50: >2%) — drafts still run sequentially.
 
 **When to use which:**
 - **Propose-review**: Modifying existing files (patches, syntax fixes, refactors)
@@ -591,13 +593,13 @@ results
 **Change Driver Set:** Task understanding evolution, risk categorization, agent capabilities
 
 - Changes when: New types of requests need routing, risk categories evolve, understanding of task patterns improves
-- **Does NOT change when:** API pricing changes, optimization strategies evolve
+- **Does NOT change when:** local scheduling/capacity changes, optimization strategies evolve
 
 #### Strategy-Advisor Agent
 
-**Change Driver Set:** API pricing models, cost optimization strategies, performance characteristics
+**Change Driver Set:** local single-slot scheduling/capacity, optimization strategies, performance characteristics
 
-- Changes when: Anthropic updates pricing, new optimization patterns discovered, model performance shifts
+- Changes when: local scheduling/capacity assumptions change, new optimization patterns discovered, model performance shifts
 - **Does NOT change when:** New agent types added, task understanding improves, risk rules change
 
 #### General Agents (haiku/sonnet/opus)
@@ -605,16 +607,16 @@ results
 **Change Driver Set:** Model capabilities, safety protocols, output requirements
 
 - Changes when: Model capabilities change, safety best practices evolve, output format standards update
-- **Does NOT change when:** Routing logic changes, pricing changes, new domains added
+- **Does NOT change when:** Routing logic changes, local capacity/scheduling changes, new domains added
 
 #### Project-Specific Agents
 
 **Change Driver Set:** Domain knowledge, domain-specific tooling, domain best practices
 
 - Changes when: Domain understanding deepens, domain tools evolve, best practices in that domain change
-- **Does NOT change when:** Global routing changes, pricing changes, other domains change
+- **Does NOT change when:** Global routing changes, local capacity/scheduling changes, other domains change
 
-**Why this matters:** When API pricing changes, you only update `strategy-advisor`. When task understanding improves, you only update `router`. Changes are isolated and predictable.
+**Why this matters:** When local scheduling/capacity assumptions change, you only update `strategy-advisor`. When task understanding improves, you only update `router`. Changes are isolated and predictable.
 
 ---
 
@@ -655,7 +657,7 @@ Results: "Found 12 candidates, deleted 8 confirmed unused files"
 ```
 User: "Verify this mathematical proof is correct"
 
-router: Assesses → requires deep analysis, high error cost
+router: Assesses → requires deep analysis, high error impact
        ↓
 strategy-advisor: Recommends direct-opus (no cheaper path)
        ↓
@@ -673,14 +675,14 @@ router: Assesses → content generation, high volume, mechanical
        ↓
 strategy-advisor: Recommends draft-then-evaluate (batch 50, ~60% acceptance expected)
        ↓
-haiku-general: Generates 50 docstring drafts (0 Sonnet quota)
+haiku-general: Generates 50 docstring drafts sequentially (0 deep-rank calls)
        ↓
-sonnet-general: Batch evaluates all 50 in 1 message (1 Sonnet quota)
+sonnet-general: Batch evaluates all 50 in 1 deep-rank pass
        ↓
-sonnet-general: Fixes 20 rejected drafts (20 Sonnet quota)
+sonnet-general: Fixes 20 rejected drafts (20 deep-rank passes)
        ↓
 Results: "Generated 50 docstrings. 30 accepted, 15 refined, 5 replaced."
-         "Total: 21 Sonnet messages (58% savings vs 50 direct)"
+         "Total: 21 sequential deep-rank/fast-lane passes (58% fewer passes vs 50 direct)"
 ```
 
 ---
@@ -702,7 +704,7 @@ Even simple questions route through the system:
 - "Explain this code" → router → sonnet-general
 - "Is this proof valid?" → router → opus-general
 
-**Why:** Consistency, cost optimization, risk assessment
+**Why:** Consistency, single-slot scheduling, risk assessment
 
 ### Risk Assessment
 
@@ -774,44 +776,18 @@ The router will check both the core general agents and your domain agents.
 
 ---
 
-## Cost Optimization Details
+## Local Model Mapping
 
-### Model Pricing (as of 2026-01)
+**Current runtime (2026-12-27):** both local ranks are free and single-slot sequential.
 
-| Model | Input | Output | Relative Cost |
-|-------|--------|--------|---------------|
-| Haiku | $0.25/MTok | $1.25/MTok | 1x |
-| Sonnet | $3.00/MTok | $15.00/MTok | 12x |
-| Opus | $15.00/MTok | $75.00/MTok | 60x |
+| Legacy agent label | Local rank | Economics | Use For |
+|--------------------|------------|-----------|---------|
+| `haiku-general` / `haiku-pre-router` / `router` | `proxy/08-l-warrant-officer` | free, single-slot sequential | Mechanical checks, drafting, prose/style, fix loops |
+| `sonnet-general` / `opus-general` / `router-escalation` / `planner` / `strategy-advisor` | `proxy/11-l-lieutenant` | free, single-slot sequential (slower) | Judgment, formal/math reasoning, adversarial/domain-critical work |
 
-### Strategy Selection Criteria
+Paid escalation (`12-r-captain`+) is explicit per-task only. The Claude subscription pricing tables and break-even arithmetic in the plugin's historical docs/implementation are legacy product notes, not current local billing.
 
-**Mechanical Score:** 0.0 (pure judgment) to 1.0 (fully mechanical)
-
-| Task Type | Score | Agent Choice |
-|-----------|-------|--------------|
-| Exact pattern replacement | 1.0 | haiku-general |
-| Syntax fixes (verified) | 0.9 | haiku→sonnet (propose-review) |
-| Reference updates | 0.8 | haiku→sonnet (propose-review) |
-| Formatting | 0.5 | sonnet-general |
-| Style improvements | 0.3 | sonnet-general |
-| Pure judgment | 0.1 | sonnet-general or opus-general |
-
-### Propose-Review Break-Even
-
-**Haiku→Sonnet review:**
-- Saves money when haiku success rate > 60%
-- Typical use cases: 80-90% success rate
-- Estimated savings: 60-70% vs direct-sonnet
-
-**Sonnet→Opus review:**
-- Saves money when sonnet success rate > 67%
-- Typical use cases: 75-85% success rate
-- Estimated savings: 40-50% vs direct-opus
-
----
-
-## Usage Tracking & Cost Analysis
+## Usage Tracking & Pass Analysis
 
 ### Metrics Collector CLI
 
@@ -826,7 +802,7 @@ python3 metrics_collector.py --test
 # Compute all solution metrics with status vs targets
 python3 metrics_collector.py compute
 
-# Calculate cost efficiency (savings vs baseline)
+# Calculate sequential pass efficiency (passes vs baseline)
 python3 metrics_collector.py efficiency
 
 # Live dashboard showing recent agent activity
@@ -851,7 +827,7 @@ Solution             Metric                 Value    Target       Status
 haiku_routing        escalation_rate        35.2%    30-40%       ✓ ON TARGET
 work_coordination    completion_rate        94.5%    90-100%      ✓ ON TARGET
 domain_optimization  detection_accuracy     97.3%    95-100%      ✓ ON TARGET
-temporal_optimization quota_utilization     82.1%    80-90%       ✓ ON TARGET
+temporal_optimization schedule_adherence     82.1%    80-90%       ✓ ON TARGET
 deduplication        cache_hit_rate         45.8%    40-50%       ✓ ON TARGET
 probabilistic_routing optimistic_success    89.2%    85-100%      ✓ ON TARGET
 state_continuity     save_success           99.1%    98-100%      ✓ ON TARGET
@@ -870,11 +846,11 @@ Model Distribution:
   sonnet:  12 invocations  ████████████
   opus:     2 invocations  ██
 
-Cost Analysis (vs sonnet baseline):
-  Actual cost:        52 units
-  Baseline cost:     504 units (if all used sonnet)
-  Savings:           452 units
-  Savings percent:   89.7%
+Pass Analysis (vs deep-rank baseline):
+  Actual passes:      52
+  Baseline passes:    504 (if all used the deep rank)
+  Passes avoided:     452
+  Passes avoided %:   89.7%
 ```
 
 ### Metrics Storage
@@ -887,7 +863,7 @@ Cost Analysis (vs sonnet baseline):
 The plugin uses Claude Code hooks for tracking:
 
 - **SubagentStart**: Logs when agents spawn (timestamp, agent type, ID)
-- **SubagentStop**: Logs when agents complete (duration, exit status, model tier)
+- **SubagentStop**: Logs when agents complete (duration, exit status, model rank/lane)
 
 ---
 
@@ -1031,7 +1007,7 @@ MIT License - see [LICENSE](LICENSE) file for details.
 
 - Built for [Claude Code](https://github.com/anthropics/claude-code)
 - Architecture based on [Independent Variation Principle](https://doi.org/10.5281/zenodo.17677315)
-- Inspired by cost-conscious LLM orchestration patterns
+- Inspired by resource-conscious LLM orchestration patterns
 
 ---
 

@@ -1,13 +1,15 @@
 # Infolead Claude Code Marketplace
 
-A collection of plugins and tools for extending Claude Code with intelligent agent routing, cost optimization, and workflow automation.
+> **Runtime model mapping (2026-12-27):** All active agents in this repository pin local LiteLLM proxy ranks. Legacy tier/agent names (`haiku-*`, `sonnet-*`, `opus-*`) are preserved as routing labels only: fast/mechanical agents run on `proxy/08-l-warrant-officer` (Qwen4 fast lane), and judgment/deep agents run on `proxy/11-l-lieutenant` (NemoChonk deep rank). Both ranks are free and single-slot sequential; Claude subscription pricing/quota figures in older product notes are historical.
+
+A collection of plugins and tools for extending Claude Code with rank-based agent routing, single-slot scheduling, and workflow automation.
 
 ## Overview
 
 This marketplace provides production-ready plugins that enhance Claude Code's capabilities through:
 
-- **Intelligent agent routing** - Automatically select the right model tier (Haiku/Sonnet/Opus) based on task complexity
-- **Cost optimization** - Minimize API costs while maintaining quality through smart delegation
+- **Intelligent agent routing** - Map legacy tier names (`haiku-*`, `sonnet-*`, `opus-*`) to local proxy ranks based on task complexity
+- **Local scheduling** - Route mechanical work to the Qwen4 fast lane and judgment work to the NemoChonk deep rank (both local, single-slot sequential)
 - **Workflow automation** - Coordinate multi-step processes with specialized agents
 - **State management** - Persistent cross-session memory and work queue coordination
 
@@ -18,12 +20,12 @@ This marketplace provides production-ready plugins that enhance Claude Code's ca
 **Status:** Production-ready
 **Location:** `plugins/infolead-claude-subscription-router/`
 
-An intelligent routing system that analyzes user requests and delegates to the appropriate model tier. Features include:
+An intelligent routing system that analyzes user requests and delegates to the appropriate model rank. Features include:
 
 - **Automatic escalation** - Complex tasks route to more capable models
 - **Risk assessment** - Destructive operations get extra scrutiny
-- **WIP limits** - Prevent overwhelming parallel execution
-- **Semantic caching** - Avoid redundant expensive operations
+- **WIP limits** - Keep local work sequential (WIP=1) on single-slot ranks
+- **Semantic caching** - Avoid redundant repeated passes
 - **Cross-session state** - Persistent memory between Claude Code sessions
 
 **Quick start:**

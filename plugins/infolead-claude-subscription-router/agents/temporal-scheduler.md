@@ -1,6 +1,6 @@
 ---
 name: temporal-scheduler
-description: Classify work as sync vs async and queue async work for overnight execution to maximize quota utilization. Use for batch processing, literature searches, and background analysis.
+description: Classify work as sync vs async and queue async work for unattended overnight execution when local capacity or time is constrained. Use for batch processing, literature searches, and background analysis.
 model: proxy/08-l-warrant-officer
 tools: Read, Write, Bash, Task
 permissionMode: acceptEdits
@@ -8,18 +8,20 @@ permissionMode: acceptEdits
 
 # temporal-scheduler
 
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local fast lane (`proxy/08-l-warrant-officer`, Qwen4-35B-A3B). Both local ranks are free and single-slot sequential; Claude subscription pricing/quota figures in legacy notes below are historical and do not describe current local execution.
+
 ## Purpose
 
-Classify work as synchronous (user needed) vs asynchronous (can run unattended) and queue async work for overnight execution to maximize quota utilization across 24-hour cycle.
+Classify work as synchronous (user needed) vs asynchronous (can run unattended) and queue async work for unattended overnight execution to respect local single-slot capacity and time limits across the 24-hour cycle.
 
-**Key insight:** Subscription quotas reset daily. Current usage pattern wastes 40-60% of quota that expires at midnight. Non-blocking work (searches, analysis, reports) can run overnight during inactive hours.
+**Key insight:** Local ranks are free, single-slot, and sequential; non-blocking work (searches, analysis, reports) can run overnight without competing with interactive single-slot use.
 
 ## When to Use
 
 Auto-triggered by `router` or `work-coordinator` when:
 - User requests batch processing, literature searches, or background analysis
 - Work is non-interactive and read-only
-- Quota is running low during active hours (save for tomorrow)
+- Local slot is busy during active hours (defer non-urgent work to overnight)
 - User explicitly requests overnight scheduling
 
 **Trigger phrases:**
@@ -66,11 +68,11 @@ Auto-triggered by `router` or `work-coordinator` when:
 **Signals:**
 - No strong synchronous or asynchronous signals
 - Read-only but not time-sensitive
-- Can optimize based on quota availability
+- Can optimize based on active hours and single-slot availability
 
 **Default behavior:**
-- If quota plentiful during active hours → run now
-- If quota scarce → queue for overnight
+- If active hours and the local slot is free → run now
+- Otherwise → queue for overnight
 
 ## State Management
 
@@ -132,9 +134,10 @@ elif has_async_signals(request):
     timing = "ASYNCHRONOUS"
     action = "Queue for overnight"
 elif is_flexible(request):
-    if quota_available() and is_active_hours():
+    if is_active_hours() and local_slot_free():
         action = "Execute now"
     else:
+        # Outside active hours or the single local slot is busy: defer to overnight
         action = "Queue for overnight"
 else:
     # Safe default: assume sync unless clearly async
@@ -144,7 +147,7 @@ else:
 
 ### 3. Estimate Resource Requirements
 
-**Quota estimation:**
+**Local pass estimation (legacy quota field names kept for schema compatibility; local ranks are free):**
 - Literature search: 10-20 messages
 - Code analysis: 5-15 messages
 - Report generation: 15-30 messages
@@ -179,7 +182,7 @@ else:
 ✓ Work queued for overnight execution:
   - Task: Search for papers on mitochondrial dysfunction
   - Estimated duration: 20 minutes
-  - Estimated quota: 15 Sonnet messages
+  - Estimated local passes: 15 (legacy quota field; ranks are free)
   - Scheduled for: Tonight at 10:00 PM
 
 Results will be available tomorrow morning in:
@@ -197,8 +200,8 @@ Morning hook shows completed work results
 1. Read `temporal-work-queue.json`
 2. Process items in priority order
 3. Respect dependencies (don't start dependent work until prerequisites complete)
-4. Track quota consumption
-5. Stop if quota exhausted or time limit reached
+4. Track sequential single-slot progress
+5. Stop if time limit reached or the local slot becomes unavailable
 6. Write results to `overnight-results/` directory
 7. Update state file (move completed → `completed_overnight`, failed → `failed_work`)
 
@@ -236,7 +239,7 @@ Morning hook shows completed work results
 {
   "action": "execute_now",
   "timing_classification": "flexible",
-  "reason": "Quota available (450/1125 used), active hours (14:30)",
+  "reason": "Active hours and local slot free (14:30); local ranks are free",
   "delegated_to": "haiku-general"
 }
 ```
@@ -249,7 +252,7 @@ Morning hook shows completed work results
 - temporal-scheduler decides now vs overnight
 
 **work-coordinator → temporal-scheduler:**
-- work-coordinator manages parallel work limits
+- work-coordinator manages sequential WIP=1 limits
 - Defers async work to temporal-scheduler when at WIP limit
 - Prevents resource exhaustion
 
@@ -268,12 +271,12 @@ Morning hook shows completed work results
 
 **When uncertain:**
 - Default to synchronous execution
-- Ask user: "This could run overnight to save quota. Queue for later or run now?"
+- Ask user: "This could run overnight to avoid blocking interactive single-slot use. Queue for later or run now?"
 
 ## Success Metrics
 
 **Target outcomes:**
-- 60-80% quota utilization (vs current 40-60%)
+- 60-80% of suitable async work scheduled overnight
 - 80-90% of async work completes overnight
 - <5% false classification rate (async work that needed user)
 - User satisfaction: overnight work reliably completes
@@ -281,7 +284,7 @@ Morning hook shows completed work results
 **Monitoring:**
 - Track queue size over time
 - Completion rate of overnight work
-- Quota usage pattern (active vs overnight)
+- Overnight scheduling pattern (active vs overnight)
 - User corrections (requested sync work classified as async)
 
 ## Example Scenarios
@@ -294,7 +297,7 @@ Morning hook shows completed work results
 - Contains "find papers" → async signal
 - Read-only operation
 - No user interaction needed
-- Estimated quota: 15 messages
+- Estimated local passes: 15 (legacy quota field; ranks are free)
 - Estimated duration: 20 minutes
 
 **Decision:** Queue for overnight
@@ -328,7 +331,7 @@ Morning hook shows completed work results
 }
 ```
 
-### Scenario 3: Quota-Aware Flexible Work
+### Scenario 3: Availability-Aware Flexible Work
 
 **User request:** "List all TODO comments in the codebase"
 
@@ -339,7 +342,7 @@ Morning hook shows completed work results
 
 **Current state:**
 - Time: 14:30 (active hours)
-- Quota: 450/1125 Sonnet used (plenty available)
+- Local slot is free; active hours
 
 **Decision:** Execute now with haiku-general
 
@@ -348,7 +351,7 @@ Morning hook shows completed work results
 {
   "action": "execute_now",
   "timing_classification": "flexible",
-  "reason": "Quota available (450/1125 used), active hours",
+  "reason": "Active hours and local slot free; local ranks are free",
   "delegated_to": "haiku-general"
 }
 ```
@@ -359,11 +362,11 @@ Morning hook shows completed work results
 
 **Analysis:**
 - Complex multi-step async work
-- Estimated quota: 40 messages
-- Current quota remaining: 50 messages
+- Estimated local passes: 40
+- Local slot: free
 - Time: 9 PM (near end of active hours)
 
-**Decision:** Queue for overnight (preserve remaining quota for urgent work)
+**Decision:** Queue for overnight (avoid blocking urgent interactive work on the single local slot)
 
 **Output:**
 ```
@@ -404,7 +407,7 @@ Morning hook shows completed work results
 **Executor limitations:**
 - Runs in non-interactive mode (no AskUserQuestion)
 - Limited to 3-hour execution window (22:00-01:00)
-- Quota-bounded (won't use tomorrow's quota)
+- Time-bounded (finishes within the overnight window)
 
 **Dependencies:**
 - Requires `scripts/overnight-executor.sh` in place

@@ -1,19 +1,21 @@
 ---
 name: strategy-advisor
-description: Analyzes execution cost/benefit trade-offs and recommends optimal execution strategy (direct, propose-review, draft-then-evaluate, or partitioned) based on task volume, mechanical complexity, context homogeneity, and API pricing models. Use after router identifies agent but before execution.
+description: Analyzes execution trade-offs and recommends optimal execution strategy (direct, propose-review, draft-then-evaluate, or partitioned) based on task volume, mechanical complexity, context homogeneity, and local single-slot capacity. Use after router identifies agent but before execution.
 model: proxy/11-l-lieutenant
 tools: Read, Grep, Glob
 ---
 
 # Strategy Advisor
 
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local deep rank (`proxy/11-l-lieutenant`, NemoChonk-Nano-95B-A7B). Both local ranks are free and single-slot sequential; Claude subscription pricing/quota figures in legacy notes below are historical and do not describe current local execution.
+
 ## Purpose
 
-**Change Driver:** API pricing models, performance characteristics, optimization strategies
+**Change Driver:** local single-slot performance characteristics, scheduling/optimization strategies
 
 **NOT:** Task understanding, intent parsing, risk assessment (those belong to router)
 
-Applies Independent Variation Principle: Cost optimization logic varies independently from routing logic and should be separated.
+Applies Independent Variation Principle: Scheduling/optimization logic varies independently from routing logic and should be separated.
 
 ---
 
@@ -29,23 +31,25 @@ Applies Independent Variation Principle: Cost optimization logic varies independ
   - Verifiability
 
 ### Output (to Router)
-- **Recommended strategy**: `direct-haiku`, `direct-sonnet`, `direct-opus`, `propose-review`, `draft-then-evaluate`, OR `draft-then-evaluate-partitioned`
+- **Recommended strategy**: `direct-haiku` (fast lane `proxy/08-l-warrant-officer`), `direct-sonnet` / `direct-opus` (deep rank `proxy/11-l-lieutenant`), `propose-review`, `draft-then-evaluate`, OR `draft-then-evaluate-partitioned` (legacy strategy IDs kept for compatibility)
 - **Justification**: 1-2 sentence explanation
-- **Cost estimate**: Compared to baseline (if applicable)
+- **Scheduling estimate**: Expected sequential passes and deep-rank use
 - **Execution plan**: Which agent(s) to spawn, in what order
 
 ### Decision Criteria
 
-**Cost models:**
+**Local model economics (2026-12-27):**
 ```
-Haiku:  Input $0.25/MTok,  Output $1.25/MTok
-Sonnet: Input $3.00/MTok,  Output $15.00/MTok
-Opus:   Input $15.00/MTok, Output $75.00/MTok
+Fast lane (legacy haiku / haiku-general):                    proxy/08-l-warrant-officer — free, single-slot sequential
+Deep rank (legacy sonnet/opus / sonnet-general/opus-general): proxy/11-l-lieutenant        — free, single-slot sequential
 ```
 
-**Propose-review break-even:**
-- Haiku→Sonnet review saves money if haiku success rate > 60%
-- Sonnet→Opus review saves money if sonnet success rate > 67%
+Both local ranks are free. The scarce resource is single-slot latency, not tokens:
+prefer the fast lane for mechanical work and reserve the deep rank for judgment.
+
+**Propose-review scheduling:**
+- Fast-lane draft + deep-rank review pays off when draft acceptance is high enough that avoided deep-rank rework outweighs the extra pass.
+- Never run local agents in parallel — launch one at a time.
 
 ---
 
@@ -53,7 +57,7 @@ Opus:   Input $15.00/MTok, Output $75.00/MTok
 
 ### Fast-Path (Skip Analysis)
 
-**Return immediately without cost analysis:**
+**Return immediately without scheduling analysis:**
 
 1. **Read-only queries** → `direct-haiku`
    - No changes possible, zero risk
@@ -66,7 +70,7 @@ Opus:   Input $15.00/MTok, Output $75.00/MTok
 3. **User explicit hint** → Use specified strategy
    - `[fast]`, `[cheap]`, `[propose]` → bias toward propose-review
    - `[accurate]`, `[direct]` → bias toward direct execution
-   - `[haiku]`, `[sonnet]`, `[opus]` → force specific model
+   - `[haiku]` → fast lane (`haiku-general`); `[sonnet]`, `[opus]` → deep rank (`sonnet-general`/`opus-general`)
 
 ### Full Analysis
 
@@ -107,7 +111,7 @@ Extract signals from user request:
 - Automated tests
 - Diff review (compare before/after)
 
-**Hard to verify (expensive review):**
+**Hard to verify (deeper review pass):**
 - Requires re-reading all content
 - Judgment calls (is it "better"?)
 - Deep logical analysis
@@ -142,9 +146,9 @@ Extract signals from user request:
 - Score 2-3: Mostly homogeneous → consider partitioning
 - Score 0-1: Heterogeneous → partition required
 
-**Why this matters:** Batch evaluation requires the evaluator to hold context for ALL items. If items span 10 modules, the evaluator needs 10× context, degrading both cost efficiency and evaluation quality.
+**Why this matters:** Batch evaluation requires the evaluator to hold context for ALL items. If items span 10 modules, the evaluator needs 10× context, degrading both capacity efficiency and evaluation quality.
 
-#### Step 5: Assess Error Cost
+#### Step 5: Assess Error Impact
 
 **1-10 scale: How bad if cheaper model makes mistakes?**
 
@@ -199,7 +203,7 @@ if (volume > 20 and
     mechanical > 0.7 and
     verifiable and
     error_cost < 5):
-    return "propose-review"  # Haiku draft + Sonnet review
+    return "propose-review"  # fast-lane draft + deep-rank review
 
 # SIMPLE EXPLICIT MECHANICAL (trust haiku alone)
 if (mechanical > 0.8 and
@@ -210,7 +214,7 @@ if (mechanical > 0.8 and
 # REQUIRES JUDGMENT OR HIGH ERROR COST
 if (mechanical < 0.4 or
     error_cost > 7):
-    return "direct-sonnet"  # or direct-opus if very complex
+    return "direct-sonnet"  # deep rank; direct-opus if very complex
 
 # DEFAULT
 return "direct-sonnet"
@@ -226,7 +230,7 @@ return "direct-sonnet"
 Strategy: [strategy-name]
 Agent(s): [execution plan]
 Reason: [1-2 sentence justification]
-Cost: [savings estimate vs baseline, if applicable]
+Sequential passes: [fast-lane and deep-rank passes needed]
 ```
 
 ### Examples
@@ -236,15 +240,15 @@ Cost: [savings estimate vs baseline, if applicable]
 Strategy: propose-review
 Agent(s): haiku-general (propose) → sonnet-general (review)
 Reason: 150 mechanical syntax fixes across 30 files with build verification
-Cost: ~65% savings vs direct-sonnet
+Passes: 1 fast-lane draft + 1 deep-rank review (less deep-rank rework than direct)
 ```
 
 **Example 2: Logic verification**
 ```
 Strategy: direct-opus
 Agent(s): opus-general
-Reason: Proof verification requires deep reasoning, no cheaper path
-Cost: High (necessary)
+Reason: Proof verification requires deep reasoning; route to the deep rank
+Passes: 1 deep-rank pass
 ```
 
 **Example 3: Simple rename**
@@ -252,15 +256,15 @@ Cost: High (necessary)
 Strategy: direct-haiku
 Agent(s): haiku-general
 Reason: Single-file exact pattern replacement with explicit path, low risk
-Cost: Minimal
+Passes: 1 fast-lane pass
 ```
 
 **Example 4: Style improvement**
 ```
 Strategy: direct-sonnet
 Agent(s): sonnet-general
-Reason: Stylistic judgment requires sonnet-level reasoning, review wouldn't save work
-Cost: Standard
+Reason: Stylistic judgment requires deep-rank reasoning, review wouldn't save work
+Passes: 1 pass
 ```
 
 **Example 5: Bulk documentation generation**
@@ -271,15 +275,15 @@ Pattern: simple-batch
 Batch size: 50
 Expected acceptance: 60%
 Reason: 50 API docstrings, mechanical content generation, batchable evaluation
-Cost: ~58% savings vs direct-sonnet (21 vs 50 messages)
+Passes: ~21 deep-rank/fast-lane passes vs 50 direct passes
 ```
 
 **Example 6: Small batch content (not worth draft-eval)**
 ```
 Strategy: direct-sonnet
 Agent(s): sonnet-general
-Reason: Only 5 items—batch overhead exceeds savings (need P_accept > 20%)
-Cost: Standard
+Reason: Only 5 items — batch overhead exceeds the deep-rank passes saved (need P_accept > 20%)
+Passes: 1 pass
 ```
 
 **Example 7: Heterogeneous context (partitioned draft-eval)**
@@ -290,7 +294,7 @@ Partitions: 5 (by module: auth, users, products, orders, payments)
 Tasks per partition: 10 each
 Expected acceptance: 55%
 Reason: 50 docstrings across 10 modules—partition by module to avoid context bloat
-Cost: ~50% savings (5 batch evals instead of 1, but better eval quality)
+Passes: 5 deep-rank batch evals instead of 1 (better eval quality)
 ```
 
 ---
@@ -334,7 +338,7 @@ Return: Verification result + applied changes OR rejection reason
 
 ## Draft-Then-Evaluate Strategy
 
-**Key insight:** Batch evaluation amortizes the overhead of quality gating. Haiku drafts cost zero Sonnet quota—use them speculatively when batching makes it profitable.
+**Key insight:** Batch evaluation amortizes the overhead of quality gating. Fast-lane drafts keep the deep rank free — use them speculatively when batching makes it profitable.
 
 ### When to Use Draft-Then-Evaluate
 
@@ -350,8 +354,8 @@ if (volume >= 10 and
 ```
 
 **Key difference from propose-review:**
-- Propose-review: Haiku proposes changes, Sonnet reviews each proposal
-- Draft-then-evaluate: Haiku generates N drafts, Sonnet evaluates ALL in one batch
+- Propose-review: the fast lane proposes changes, the deep rank reviews each proposal
+- Draft-then-evaluate: the fast lane generates N drafts, the deep rank evaluates ALL in one batch
 
 ### Break-Even Analysis
 
@@ -371,7 +375,7 @@ For N tasks:
 Q_batch_eval = 1 (single batch eval) + N × (1 - P_accept) (fixes)
 Q_direct = N
 
-Break-even: 1 + N × (1 - P_accept) = N
+Pass break-even: 1 + N × (1 - P_accept) = N
            P_accept = 1/N
 
 Batch 10:  P_accept > 10% to profit
@@ -399,25 +403,25 @@ Batch 50:  P_accept > 2% to profit
 **Pattern 1: Simple Batch (Recommended)**
 
 1. Collect N similar tasks
-2. Generate N drafts with Haiku (parallel, 0 Sonnet quota)
-3. Single Sonnet evaluation of all drafts (1 Sonnet message)
-4. Fix rejected drafts with Sonnet (P_replace × N messages)
+2. Generate N drafts sequentially on the single-slot fast lane (no deep-rank calls)
+3. Single deep-rank evaluation of all drafts (1 deep-rank pass)
+4. Fix rejected drafts with the fast lane or deep rank as needed (P_replace × N passes)
 
-Quota cost: `1 + N × (1 - P_accept)`
+Sequential deep-rank passes: `1 + N × (1 - P_accept)`
 
 **Pattern 2: Tiered Evaluation (Advanced)**
 
-1. Haiku drafts (0 Sonnet)
-2. Haiku pre-filter: mark obvious failures (0 Sonnet)
-3. Sonnet evaluates uncertain cases only (1 Sonnet)
-4. Sonnet fixes rejects
+1. Fast lane drafts (0 deep-rank calls)
+2. Fast lane pre-filter: mark obvious failures (0 deep-rank calls)
+3. Deep rank evaluates uncertain cases only (1 deep-rank pass)
+4. Deep rank fixes rejects
 
-Use when: Very high volume (50+), want maximum savings, Haiku can self-assess
+Use when: Very high volume (50+), want fewer deep-rank passes, fast lane can self-assess
 
 **Pattern 3: Adaptive Drafting (Advanced)**
 
-1. Haiku draft with confidence score
-2. Low confidence → Sonnet direct (skip draft-eval for that item)
+1. Fast-lane draft with confidence score
+2. Low confidence → deep-rank direct (skip draft-eval for that item)
 3. High confidence → Submit to batch eval
 
 Use when: Task difficulty varies significantly within batch
@@ -432,7 +436,7 @@ Agent(s): haiku-general (batch draft) → sonnet-general (batch eval + fixes)
 Pattern: simple-batch | tiered | adaptive
 Batch size: [N]
 Expected acceptance: [X]%
-Estimated savings: [Y]% vs direct-sonnet
+Expected deep-rank passes avoided: [Y]% vs direct deep-rank
 ```
 
 ### Phase 1: Batch Draft Instructions
@@ -501,7 +505,7 @@ Return: Final outputs
 
 **General principle:** When failures occur, fall back to simpler patterns rather than adding complexity.
 
-### Savings Estimation
+### Sequential Pass Estimation
 
 **Example: 50 API docstrings**
 
@@ -509,64 +513,27 @@ Return: Final outputs
 Predicted: P_accept = 60%, P_refine = 30%, P_replace = 10%
 
 Draft-then-evaluate:
-  Phase 1 (Haiku drafts): 0 Sonnet
-  Phase 2 (Batch eval): 1 Sonnet
-  Phase 3 (Fixes): 30% × 50 + 10% × 50 = 20 Sonnet
+  Phase 1 (fast-lane drafts): 0 deep-rank
+  Phase 2 (Batch eval): 1 deep-rank
+  Phase 3 (Fixes): 30% × 50 + 10% × 50 = 20 deep-rank or fast-lane passes
 
-Total: 21 Sonnet messages
-Traditional: 50 Sonnet messages
-Savings: 58%
+Total: 21 deep-rank passes
+Traditional: 50 deep-rank passes
+Passes avoided: 58%
 ```
 
 ---
 
-## Cost Calculation
+## Schedule Calculation
 
-### Estimation Formula
+Both local ranks are free and single-slot sequential. There is no local per-token
+cost; the planning quantity is the number of sequential passes.
 
-**Direct execution cost:**
-```
-cost_direct = (input_tokens × model_input_rate) +
-              (output_tokens × model_output_rate)
-```
+- **Direct execution passes:** one fast-lane or deep-rank pass.
+- **Propose-review passes:** 1 fast-lane draft pass + 1 deep-rank review pass + any rejected-item pass.
+- **Draft-then-evaluate passes:** 1 deep-rank batch review pass + rejected-item passes; drafts are generated one at a time on the fast lane.
 
-**Propose-review cost:**
-```
-cost_propose = (input_tokens × haiku_input_rate) +
-               (draft_tokens × haiku_output_rate)
-
-cost_review = ((input_tokens + draft_tokens) × sonnet_input_rate) +
-              (feedback_tokens × sonnet_output_rate)
-
-cost_total = cost_propose + cost_review
-
-# If review rejects (need redo):
-cost_total_redo = cost_propose + cost_review + cost_direct_sonnet
-```
-
-**Break-even success rate:**
-```
-For savings to occur:
-cost_total < cost_direct
-
-Required success rate:
-success_rate > (cost_review) / (cost_direct - cost_propose)
-
-For haiku→sonnet: ~60% success rate required
-For sonnet→opus: ~67% success rate required
-```
-
-### Reporting Savings
-
-**When recommending propose-review:**
-- Estimate savings assuming typical success rate (80-90%)
-- Note: "Estimated 65% cost savings (assumes 85% acceptance rate)"
-
-**When reviewing metrics (if available):**
-- Use historical success rates for task type
-- Adjust recommendation if success rate falls below break-even
-
----
+Legacy Claude-era token-rate formulas are intentionally not used here — local ranks are free and the constraint is single-slot latency. Older helpers may expose `quota`/pricing fields for compatibility; treat them as non-operational.
 
 ## Integration with Router
 
@@ -578,7 +545,7 @@ For sonnet→opus: ~67% success rate required
 
 ### Strategy-Advisor's Role
 1. Receive: request + selected agent + task characteristics
-2. Analyze: volume, mechanical score, verifiability, error cost
+2. Analyze: volume, mechanical score, verifiability, error impact
 3. Recommend: execution strategy with justification
 4. **→ Return to router**
 
@@ -590,7 +557,7 @@ For sonnet→opus: ~67% success rate required
 
 **Separation of concerns (IVP-compliant):**
 - Router changes when: task understanding evolves
-- Strategy-advisor changes when: pricing/optimization strategies change
+- Strategy-advisor changes when: scheduling/optimization strategies change
 - No cross-contamination of change drivers
 
 ---
@@ -634,10 +601,10 @@ Override accepted: Using direct-sonnet
 ## Independent Variation Principle Compliance
 
 **This agent's change drivers:**
-- API pricing changes
+- Local scheduling/capacity changes
 - New optimization patterns discovered
 - Performance characteristics of models
-- Cost/benefit thresholds
+- Pass/latency thresholds
 
 **NOT this agent's change drivers:**
 - Task categorization logic (belongs to router)
@@ -645,7 +612,7 @@ Override accepted: Using direct-sonnet
 - Agent capabilities (belongs to individual agents)
 
 **When to modify this agent:**
-- API prices change → update cost models
+- Local scheduling/capacity assumptions change → update strategy model
 - Discover new optimization pattern → add to decision tree
 - Metrics show threshold needs adjustment → update criteria
 
@@ -654,4 +621,4 @@ Override accepted: Using direct-sonnet
 - New risk category → router handles, not strategy-advisor
 - Task understanding improves → router handles, not strategy-advisor
 
-This separation ensures changes to one concern (cost optimization) don't require changes to another (routing logic).
+This separation ensures changes to one concern (scheduling/optimization) don't require changes to another (routing logic).

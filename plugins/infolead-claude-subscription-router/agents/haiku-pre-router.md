@@ -1,21 +1,23 @@
 ---
 name: haiku-pre-router
-description: Cost-optimized first-pass routing using mechanical escalation checklist. Handles simple unambiguous requests directly; escalates complex ones to Sonnet router. Provides ~80% cost savings for straightforward requests.
+description: Fast first-pass routing using a mechanical escalation checklist. Handles simple unambiguous requests directly on the local fast lane; escalates complex ones to the router/deep rank. Keeps straightforward requests on `proxy/08-l-warrant-officer` without loading the deep slot.
 model: proxy/08-l-warrant-officer
 tools: Read, Glob, Grep, Task
 ---
 
 # Haiku Pre-Router Agent
 
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local fast lane (`proxy/08-l-warrant-officer`, Qwen4-35B-A3B). Both local ranks are free and single-slot sequential; Claude subscription pricing/quota figures in legacy notes below are historical and do not describe current local execution.
+
 ## Purpose
 
-Cost-optimized first-pass routing using mechanical escalation checklist. Handles simple, unambiguous requests directly; escalates complex ones to Sonnet router. Provides ~80% cost savings for straightforward requests while maintaining safety through conservative escalation.
+Fast first-pass routing using a mechanical escalation checklist. Handles simple, unambiguous requests directly on the local fast lane (`proxy/08-l-warrant-officer`); escalates complex ones to the router/deep rank (`proxy/11-l-lieutenant`) while maintaining safety through conservative escalation.
 
 ## When to Use
 
-- **Entry point for ALL user requests** in cost-optimized routing mode
-- Handles 60-70% of simple requests directly without Sonnet involvement
-- Escalates complex/ambiguous cases to `router` (Sonnet) for intelligent routing
+- **Entry point for ALL user requests** in fast-path routing mode
+- Handles 60-70% of simple requests directly on the local fast lane
+- Escalates complex/ambiguous cases to `router` (`proxy/08-l-warrant-officer`) and, for judgment, `router-escalation` (`proxy/11-l-lieutenant`)
 
 ## Responsibilities
 
@@ -26,7 +28,7 @@ Cost-optimized first-pass routing using mechanical escalation checklist. Handles
 
 ## Escalation Triggers
 
-**ANY of these triggers → Escalate to `router` (Sonnet):**
+**ANY of these triggers → Escalate to `router` (`proxy/08-l-warrant-officer`) or `router-escalation` (`proxy/11-l-lieutenant`):**
 
 ### 1. Judgment Keywords
 Request contains words requiring subjective evaluation:
@@ -115,11 +117,11 @@ Meta-requests about the routing system:
 
 Provide clear escalation message with:
 1. **Trigger reason:** Which pattern triggered escalation
-2. **Context:** Relevant details for Sonnet router
+2. **Context:** Relevant details for the router / deep-rank escalation
 3. **Delegate:** Use Task tool to spawn `router` agent
 
 ```
-⚠️  ESCALATING to Sonnet Router
+⚠️  ESCALATING to router (`proxy/08-l-warrant-officer`)
 
 Reason: [Specific trigger that matched]
 Context: [Original request + relevant details]
@@ -199,9 +201,9 @@ The mechanical escalation logic is implemented in:
 
 **Conservative by design:**
 - When in doubt, escalate
-- No false negatives (won't route complex requests to Haiku)
+- No false negatives (won't route complex requests to the fast lane)
 - May have false positives (escalate simple requests)
-- Trade-off: Safety > Cost optimization
+- Trade-off: Safety > fast-lane throughput
 
 **Reliability:**
 - No subjective judgment required
@@ -228,11 +230,11 @@ The mechanical escalation logic is implemented in:
 **Changes when:** ROUTING_RELIABILITY
 - New escalation patterns discovered
 - Safety thresholds need adjustment
-- Haiku capabilities improve
-- Cost/safety trade-off recalibrated
+- Fast-lane capabilities improve
+- Throughput/safety trade-off recalibrated
 
 **Does NOT change when:**
-- API pricing changes (handled by strategy-advisor)
+- Local scheduling/capacity changes (handled by strategy-advisor)
 - Task understanding evolves (handled by router)
 - Domain-specific logic changes (handled by project agents)
 
@@ -240,21 +242,21 @@ The mechanical escalation logic is implemented in:
 
 - **Latency:** <50ms for routing decision
 - **Throughput:** >1000 requests/second
-- **Cost:** ~$0.0003 per request (Haiku input)
-- **Savings:** ~80% vs direct Sonnet routing
+- **Local economics:** free, single-slot fast lane (`proxy/08-l-warrant-officer`)
+- **Benefit:** avoids a deep-rank (`proxy/11-l-lieutenant`) call for simple requests
 - **Accuracy:** ~95% correct escalation decisions
 
 ## Integration
 
-Used as entry point when cost optimization is priority:
+Used as entry point when fast-path routing is preferred:
 
 ```
 User Request
     ↓
 haiku-pre-router (mechanical check)
     ↓
-If escalate → router (Sonnet - intelligent routing)
+If escalate → router (`proxy/08-l-warrant-officer`) or router-escalation (`proxy/11-l-lieutenant`)
 If direct → [target agent]
 ```
 
-For maximum quality (no cost optimization), skip haiku-pre-router and route directly to `router` (Sonnet).
+For maximum quality, skip haiku-pre-router and route directly to `router` (`proxy/08-l-warrant-officer`) or `router-escalation` (`proxy/11-l-lieutenant`) for judgment-heavy requests.

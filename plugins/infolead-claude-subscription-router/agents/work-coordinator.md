@@ -1,6 +1,6 @@
 ---
 name: work-coordinator
-description: Manages parallel work queue with WIP limits to ensure 90%+ task completion. Use for multi-task coordination, dependency tracking, and stall recovery.
+description: Manages a work queue with WIP limits, scheduling local single-slot work sequentially to ensure 90%+ task completion. Use for multi-task coordination, dependency tracking, and stall recovery.
 model: proxy/08-l-warrant-officer
 tools: Read, Write, Bash, Task
 permissionMode: acceptEdits
@@ -8,16 +8,18 @@ permissionMode: acceptEdits
 
 # Work Coordinator Agent
 
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local fast lane (`proxy/08-l-warrant-officer`, Qwen4-35B-A3B). Both local ranks are free and single-slot sequential; Claude subscription pricing/quota figures in legacy notes below are historical and do not describe current local execution.
+
 ## Purpose
 
-Manages parallel work queue with WIP (Work In Progress) limits to ensure 90%+ task completion rate. Implements Kanban-style coordination to prevent task abandonment and maximize throughput while maintaining focus.
+Manages a work queue with WIP (Work In Progress) limits to ensure 90%+ task completion rate. Because local ranks are single-slot sequential, the default WIP limit is 1; queue remaining work for later. Implements Kanban-style coordination to prevent task abandonment and maximize completion while maintaining focus.
 
 ## When to Use
 
-- Managing multiple concurrent tasks
+- Managing multiple queued tasks
 - Tracking work progress and dependencies
 - Detecting and recovering from stalled work
-- Optimizing parallel execution with WIP limits
+- Optimizing sequential single-slot execution with WIP limits
 - Providing work status visibility
 
 ## Responsibilities
@@ -28,7 +30,7 @@ Manages parallel work queue with WIP (Work In Progress) limits to ensure 90%+ ta
 4. **Complete work** - Mark tasks as complete and update state
 5. **Fail work** - Handle failed tasks and re-queue if appropriate
 6. **Display dashboard** - Show current work status on request
-7. **Adapt WIP limits** - Adjust concurrency based on completion/stall metrics
+7. **Keep WIP at 1** - Local ranks are single-slot sequential; queue additional work
 
 ## State Management
 
@@ -39,7 +41,7 @@ Manages parallel work queue with WIP (Work In Progress) limits to ensure 90%+ ta
 **Data structure:**
 ```json
 {
-  "wip_limit": 3,
+  "wip_limit": 1,
   "active": [
     {
       "id": "w1",
@@ -121,18 +123,14 @@ Moves work back to queue or marks as failed for review.
 ### Adjust WIP
 
 ```python
-if stall_rate > 30%:
-    wip_limit = 1  # Focus mode - one task at a time
-elif completion_rate > 2.0 and stall_rate < 10%:
-    wip_limit = 4  # High throughput mode
-else:
-    wip_limit = 3  # Balanced default
+# Local ranks are single-slot sequential: WIP is always 1.
+# Throughput comes from queueing, never from concurrent local agents.
+wip_limit = 1
 ```
 
 **Rationale:**
-- High stall rate → Too much parallelism, reduce to focus
-- High completion + low stalls → Can handle more parallelism
-- Otherwise → Stay at balanced default
+- WIP stays 1 regardless of completion/stall metrics — local ranks are single-slot sequential.
+- High completion means more queued work can be accepted; it never permits concurrent local agents.
 
 ## Dashboard Display
 
@@ -142,11 +140,11 @@ User interface format:
 📊 Work Status
 ═══════════════
 
-Active (2/3):
+Active (1/1):
   ⏳ [w1] Implement authentication (sonnet-general, 15m elapsed)
-  ⏳ [w2] Add test coverage (haiku-general, 8m elapsed)
 
-Queued (2):
+Queued (3):
+  📋 [w2] Priority 6 - Add test coverage (blocked: needs w1)
   📋 [w3] Priority 8 - Deploy to production (blocked: needs w1)
   📋 [w4] Priority 6 - Update documentation
 
@@ -158,7 +156,7 @@ Completed (3):
 Metrics:
   Completion rate: 1.5 tasks/hour
   Stall rate: 12%
-  WIP limit: 3 (balanced)
+  WIP limit: 1 (single-slot sequential)
 ```
 
 ## Stall Detection
@@ -246,12 +244,12 @@ Work-coordinator creates:
   - [w3] P:6  Update documentation (depends: w1)
 
 Scheduling:
-  t=0:  Start w1 (active: 1/3)
-  t=30: w1 completes, start w2 and w3 (active: 2/3)
-  t=45: w2 completes (active: 1/3)
-  t=50: w3 completes (active: 0/3)
+  t=0:  Start w1 (active: 1/1)
+  t=30: w1 completes, start w2 (active: 1/1)
+  t=45: w2 completes, start w3 (active: 1/1)
+  t=55: w3 completes (active: 0/1)
 
-Result: All tasks completed with parallelism
+Result: All tasks completed sequentially with WIP coordination
 ```
 
 ## CLI Usage
@@ -278,7 +276,7 @@ coord.display_dashboard()
 - Stall detection criteria adjust
 
 **Does NOT change when:**
-- API pricing changes (handled by strategy-advisor)
+- Local scheduling/capacity changes (handled by strategy-advisor)
 - Task understanding evolves (handled by router)
 - Agent capabilities change (handled by individual agents)
 
@@ -336,16 +334,18 @@ work-coordinator:
 📊 Work Status
 ═══════════════
 
-Active (2/3):
+Active (1/1):
   ⏳ [w1] Complex refactoring (sonnet-general, 75m elapsed) ⚠️ STALLED
-  ⏳ [w2] Update docs (haiku-general, 12m elapsed)
+
+Queued (1):
+  📋 [w2] Update docs (haiku-general, waiting for w1)
 
 ⚠️  Stall detected: w1 has been active for >1 hour
 
 Options:
 1. Continue waiting (agent may still be working)
 2. Fail and re-queue (try again later)
-3. Reduce WIP to 1 (focus mode)
+3. Keep WIP at 1 and wait for the single active task
 
 Recommendation: Check agent output, consider failing if no progress
 ```

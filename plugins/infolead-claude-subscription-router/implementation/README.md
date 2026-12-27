@@ -1,5 +1,7 @@
 # Implementation - Production-Ready Code
 
+> **Historical implementation note (2026-12-27):** These helper modules were built for the legacy Claude subscription router. Active agent prompts now run on local free single-slot proxy ranks (`proxy/08-l-warrant-officer`, `proxy/11-l-lieutenant`) with WIP=1 and sequential execution. The legacy helpers still default to parallel WIP (`wip_limit=3`, `max_concurrent=3`); pass `wip_limit=1` / `max_concurrent=1` when calling them under the local contract. Quota/pricing examples below are retained for historical compatibility and are not operational for local ranks.
+
 **Production-quality implementations of core routing, work coordination, and caching algorithms with full error handling, type hints, and atomic writes.**
 
 ---
@@ -10,13 +12,13 @@ All modules are production-ready implementations of the architecture specified i
 
 | Module | Purpose | Solution |
 |--------|---------|----------|
-| `routing_core.py` | Haiku pre-routing with mechanical escalation | Solution 1 |
+| `routing_core.py` | Fast-lane pre-routing with mechanical escalation (legacy Haiku naming) | Solution 1 |
 | `work_coordinator.py` | Kanban-style work queue with WIP limits and completion guarantees | Solution 2 |
 | `domain_adapter.py` | Domain-specific configurations (LaTeX, Dev, Knowledge), adaptive WIP, quality gates | Solution 3 |
-| `temporal_scheduler.py` | Overnight work scheduling for quota temporal optimization | Solution 4 |
-| `quota_tracker.py` | Daily quota tracking and utilization forecasting | Solution 4 |
+| `temporal_scheduler.py` | Overnight work scheduling for unattended local execution | Solution 4 |
+| `quota_tracker.py` | Legacy Claude quota tracking (retired for local ranks) | Solution 4 |
 | `semantic_cache.py` | Agent result deduplication with semantic similarity matching | Solution 5 |
-| `probabilistic_router.py` | Optimistic Haiku routing with automatic validation and escalation | Solution 6 |
+| `probabilistic_router.py` | Optimistic fast-lane routing with automatic validation and escalation | Solution 6 |
 | `validation_executor.py` | Result validation and quality-based escalation | Solution 6 |
 | `session_state_manager.py` | Cross-session state persistence, search history, decisions, active context | Solution 7 |
 | `lazy_context_loader.py` | Lazy file loading and context budget management | Solution 8 |
@@ -57,7 +59,7 @@ python routing_core.py
 ```python
 from work_coordinator import WorkCoordinator, WorkItem
 
-coord = WorkCoordinator(wip_limit=3)
+coord = WorkCoordinator(wip_limit=1)  # pass 1 for the local single-slot contract
 coord.add_work(WorkItem(
     id="w1",
     description="Fix syntax errors",
@@ -204,7 +206,7 @@ Adjust WIP limit:
 
 ```python
 coord = WorkCoordinator(
-    wip_limit=3,  # Max concurrent tasks
+    wip_limit=1,  # Local ranks are single-slot sequential
     state_file=Path("custom/path/work-queue.json")  # Optional
 )
 ```
@@ -262,7 +264,7 @@ print("✅ All modules imported successfully")
 
 #### `should_escalate(request: str, context: Dict = None) -> RoutingResult`
 
-Determine if request should escalate from Haiku to Sonnet.
+Determine if a request should escalate from the fast lane to the deep rank (legacy Haiku/Sonnet names).
 
 **Args:**
 - `request`: User's request string
@@ -314,7 +316,7 @@ Kanban-style work coordination with WIP limits.
 
 **Example:**
 ```python
-coord = WorkCoordinator(wip_limit=2)
+coord = WorkCoordinator(wip_limit=1)  # pass 1 for the local single-slot contract
 coord.add_work(WorkItem(id="w1", description="Task", priority=5, estimated_complexity=3))
 started = coord.schedule_work()
 coord.complete_work("w1")

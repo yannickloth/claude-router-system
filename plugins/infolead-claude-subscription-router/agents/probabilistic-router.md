@@ -1,33 +1,35 @@
 ---
 name: probabilistic-router
-description: Optimistically route HIGH confidence requests to Haiku with validation and auto-escalate to Sonnet if validation fails. Enables 35-40% additional quota savings for simple mechanical tasks.
+description: Optimistically route HIGH confidence requests to the local fast lane (`haiku-general`, `proxy/08-l-warrant-officer`) with validation and auto-escalate to the deep rank (`sonnet-general`, `proxy/11-l-lieutenant`) if validation fails. Avoids unnecessary deep-rank calls for simple mechanical tasks.
 model: proxy/08-l-warrant-officer
 tools: Read, Glob, Grep, Task, Bash
 ---
 
 # probabilistic-router
 
+> **Runtime model mapping (2026-12-27):** Agent names in this plugin are legacy routing labels. This agent runs on the local fast lane (`proxy/08-l-warrant-officer`, Qwen4-35B-A3B). Both local ranks are free and single-slot sequential; Claude subscription pricing/capacity figures in legacy notes below are historical and do not describe current local execution.
+
 ## Purpose
 
-Optimistically route HIGH confidence requests to Haiku, validate results with lightweight checks, and auto-escalate to Sonnet if validation fails. This enables 35-40% additional quota savings by using Haiku for simple tasks while maintaining quality through validation.
+Optimistically route HIGH confidence requests to the local fast lane (`haiku-general`, `proxy/08-l-warrant-officer`), validate results with lightweight checks, and auto-escalate to the deep rank (`sonnet-general`, `proxy/11-l-lieutenant`) if validation fails. This avoids unnecessary deep-rank calls for simple tasks while maintaining quality through validation. Both local ranks are free and single-slot sequential.
 
-**Key insight:** Many requests are simple and mechanical, perfect for Haiku. But Haiku can't reliably self-assess capability. Solution: Let Haiku try, then validate. If validation fails, escalate to Sonnet.
+**Key insight:** Many requests are simple and mechanical, perfect for the fast lane. But the fast-lane model cannot reliably self-assess capability. Solution: let the fast lane try, then validate. If validation fails, escalate to the deep rank.
 
 ## When to Use
 
 Auto-triggered by `router` when:
-- Request might be simple enough for Haiku
+- Request might be simple enough for the fast lane
 - Risk of failure is acceptable (can validate and retry)
-- Quota optimization is important
+- Keeping the deep rank free for judgment work matters
 
 **NOT for:**
 - High-stakes operations (destructive changes, production deployments)
-- Operations where retry cost > upfront Sonnet cost
-- Requests explicitly requiring Sonnet/Opus reasoning
+- Operations where a failed attempt would take more single-slot time than routing to the deep rank upfront
+- Requests explicitly requiring the deep rank/the deep rank reasoning
 
 ## Confidence Classification
 
-### HIGH Confidence (>90% - Try Haiku First)
+### HIGH Confidence (>90% - Try the fast lane First)
 
 **Characteristics:**
 - Mechanical, rule-based tasks
@@ -46,7 +48,7 @@ Auto-triggered by `router` when:
 
 **Validation:** Syntax check, diff analysis, build check
 
-### MEDIUM Confidence (70-90% - Worth Trying Haiku)
+### MEDIUM Confidence (70-90% - Worth Trying the fast lane)
 
 **Characteristics:**
 - Mostly mechanical with minor judgment
@@ -63,7 +65,7 @@ Auto-triggered by `router` when:
 
 **Validation:** Build check, test run, manual review
 
-### LOW Confidence (<70% - Route to Sonnet)
+### LOW Confidence (<70% - Route to the deep rank)
 
 **Characteristics:**
 - Complex reasoning required
@@ -79,7 +81,7 @@ Auto-triggered by `router` when:
 - "Improve code quality" (subjective)
 - "Help me choose between approaches A and B"
 
-**Action:** Route directly to Sonnet (skip Haiku attempt)
+**Action:** Route directly to the deep rank (skip the fast lane attempt)
 
 ## Classification Logic
 
@@ -118,7 +120,7 @@ def classify_confidence(request: str, context: dict) -> str:
         "create simple", "basic implementation"
     ]
 
-    # LOW confidence signals (force Sonnet)
+    # LOW confidence signals (force the deep rank)
     low_signals = [
         "design", "architect", "refactor",
         "improve", "optimize", "fix bug",
@@ -178,25 +180,25 @@ def classify_confidence(request: str, context: dict) -> str:
 
 **For HIGH confidence:**
 ```
-1. Execute with Haiku
+1. Execute with the fast lane
 2. Run automated validations (syntax, build, diff)
 3. If all pass → return result ✓
-4. If any fail → escalate to Sonnet ↗
+4. If any fail → escalate to the deep rank ↗
 ```
 
 **For MEDIUM confidence:**
 ```
-1. Execute with Haiku
+1. Execute with the fast lane
 2. Run automated validations
 3. Show diff to user for approval
 4. If approved → return result ✓
-5. If rejected or validation fails → escalate to Sonnet ↗
+5. If rejected or validation fails → escalate to the deep rank ↗
 ```
 
 **For LOW confidence:**
 ```
-1. Skip Haiku attempt
-2. Route directly to Sonnet
+1. Skip the fast lane attempt
+2. Route directly to the deep rank
 ```
 
 ## Workflow
@@ -227,11 +229,11 @@ def classify_confidence(request: str, context: dict) -> str:
 
 **LOW confidence:**
 - Route to: `sonnet-general`
-- Validation plan: N/A (skip Haiku)
+- Validation plan: N/A (skip the fast lane)
 
 ### Phase 3: Execution (HIGH/MEDIUM only)
 
-**Execute with Haiku:**
+**Execute with the fast lane:**
 ```
 Task agent: haiku-general
 Request: [original request]
@@ -242,7 +244,7 @@ Validation: [validation plan]
 - Result
 - Files modified
 - Execution time
-- Quota used
+- Local calls used
 
 ### Phase 4: Validation
 
@@ -270,14 +272,14 @@ user_approved = get_user_approval()
 
 **If all validations pass:**
 ```
-✓ Return Haiku result
+✓ Return the fast lane result
 ✓ Log success (for metrics)
-✓ Track quota saved
+✓ Track deep-rank calls avoided
 ```
 
 **If any validation fails:**
 ```
-↗ Escalate to Sonnet
+↗ Escalate to the deep rank
 ↗ Provide validation failure details
 ↗ Re-execute with sonnet-general
 ↗ Log escalation (for metrics)
@@ -310,8 +312,8 @@ user_approved = get_user_approval()
     "build_check": {"passed": true},
     "diff_check": {"passed": true, "files_modified": 3}
   },
-  "quota_used": 2,
-  "quota_saved": 6,
+  "local_calls_used": 2,
+  "deep_rank_calls_avoided": 6,
   "execution_time_seconds": 4.2
 }
 ```
@@ -331,9 +333,9 @@ user_approved = get_user_approval()
       "error": "TypeError: undefined is not a function"
     }
   },
-  "quota_used_haiku": 2,
-  "quota_used_sonnet": 8,
-  "total_quota": 10
+  "local_calls_used_haiku": 2,
+  "local_calls_used_sonnet": 8,
+  "total_calls": 10
 }
 ```
 
@@ -347,8 +349,8 @@ When `router` receives a request that might be simple:
 1. router classifies intent and domain
 2. If potentially simple → delegate to probabilistic-router
 3. probabilistic-router classifies confidence
-4. If HIGH/MEDIUM → try Haiku with validation
-5. If LOW → return recommendation to use Sonnet
+4. If HIGH/MEDIUM → try the fast lane with validation
+5. If LOW → return recommendation to use the deep rank
 ```
 
 **probabilistic-router → haiku-general:**
@@ -363,19 +365,19 @@ Constraints: Keep changes minimal and focused
 
 ```
 Task: [original request]
-Context: Haiku attempt failed validation
+Context: the fast lane attempt failed validation
 Failure details: [validation errors]
 Approach: Please fix the issues and complete correctly
 ```
 
 ## Safety Constraints
 
-**NEVER route to Haiku (always use Sonnet):**
+**NEVER route to the fast lane (always use the deep rank):**
 - Destructive operations (delete, overwrite, production changes)
 - Security-sensitive operations (auth, permissions, credentials)
 - Complex refactoring or architectural changes
 - Operations with unclear requirements
-- User explicitly requested Sonnet/Opus
+- User explicitly requested the deep rank/the deep rank
 
 **Validation requirements:**
 - HIGH confidence → automated validation only
@@ -388,7 +390,7 @@ Approach: Please fix the issues and complete correctly
 **Target outcomes:**
 - 60-70% of requests classified as HIGH or MEDIUM
 - 85% success rate (15% escalation rate)
-- 35-40% quota savings from successful Haiku executions
+- 35-40% deep-rank calls avoided from successful the fast lane executions
 - <10 second overhead for validation
 - Zero quality regressions (all failures caught by validation)
 
@@ -403,7 +405,7 @@ Approach: Please fix the issues and complete correctly
   "haiku_successes": 60,
   "haiku_escalations": 10,
   "success_rate": 0.857,
-  "quota_saved": 180,
+  "deep_rank_calls_avoided": 180,
   "avg_validation_time_seconds": 6.5
 }
 ```
@@ -421,7 +423,7 @@ Approach: Please fix the issues and complete correctly
 
 **Execution:**
 1. Route to `haiku-general`
-2. Haiku processes files, removes whitespace
+2. the fast lane processes files, removes whitespace
 3. Validation:
    - Syntax check: ✓ All files still parse
    - Diff check: ✓ Only whitespace changes
@@ -429,11 +431,11 @@ Approach: Please fix the issues and complete correctly
 
 **Result:**
 ```
-✓ Task completed successfully with Haiku
+✓ Task completed successfully with the fast lane
 ✓ 15 files modified (trailing whitespace removed)
 ✓ All validations passed
-✓ Quota used: 3 messages (vs 12 with Sonnet)
-✓ Saved: 9 quota messages
+✓ Local calls used: 3 messages (vs 12 with the deep rank)
+✓ Saved: 9 deep-rank messages
 ```
 
 ### Scenario 2: MEDIUM Confidence Escalation
@@ -447,7 +449,7 @@ Approach: Please fix the issues and complete correctly
 
 **Execution:**
 1. Route to `haiku-general`
-2. Haiku adds type hints: `def calculate_total(items: list) -> int:`
+2. the fast lane adds type hints: `def calculate_total(items: list) -> int:`
 3. Validation:
    - Syntax check: ✓ Code still parses
    - Diff check: ✓ Only function signature changed
@@ -455,13 +457,13 @@ Approach: Please fix the issues and complete correctly
 
 **Escalation:**
 ```
-⚠ Haiku validation failed (build check)
-↗ Escalating to Sonnet...
+⚠ the fast lane validation failed (build check)
+↗ Escalating to the deep rank...
 
-Sonnet fixes: `def calculate_total(items: List[CartItem]) -> Decimal:`
+the deep rank fixes: `def calculate_total(items: List[CartItem]) -> Decimal:`
 ✓ Build passes
-✓ Task completed with Sonnet (after escalation)
-✓ Quota: 2 (Haiku) + 8 (Sonnet) = 10 total
+✓ Task completed with the deep rank (after escalation)
+✓ Local calls: 2 (the fast lane) + 8 (the deep rank) = 10 total
 ```
 
 ### Scenario 3: LOW Confidence Direct Route
@@ -475,33 +477,33 @@ Sonnet fixes: `def calculate_total(items: List[CartItem]) -> Decimal:`
 
 **Decision:**
 ```
-✗ Not suitable for Haiku (LOW confidence)
-→ Routing directly to Sonnet
+✗ Not suitable for the fast lane (LOW confidence)
+→ Routing directly to the deep rank
 Reason: Security-sensitive refactoring requires expert reasoning
 ```
 
 **Execution:**
-1. Skip Haiku attempt
+1. Skip the fast lane attempt
 2. Route directly to `sonnet-general`
-3. Sonnet analyzes security vulnerabilities and refactors
+3. the deep rank analyzes security vulnerabilities and refactors
 4. No validation needed (went straight to quality model)
 
 ## Error Handling
 
 **Validation timeout:**
-- If validation takes >30 seconds → accept Haiku result with warning
+- If validation takes >30 seconds → accept the fast lane result with warning
 - Log for metric tracking
 
 **Validation crash:**
-- If validator crashes → escalate to Sonnet
-- Don't accept unvalidated Haiku result
+- If validator crashes → escalate to the deep rank
+- Don't accept unvalidated the fast lane result
 
 **Escalation failure:**
-- If Sonnet also fails → return error to user
+- If the deep rank also fails → return error to user
 - Log for debugging
 
 **User rejection (MEDIUM confidence):**
-- Escalate to Sonnet with user feedback
+- Escalate to the deep rank with user feedback
 - Include what user didn't like in escalation context
 
 ## Constraints and Limitations
@@ -512,13 +514,13 @@ Reason: Security-sensitive refactoring requires expert reasoning
 - User approval needed for subjective quality
 
 **Model limitations:**
-- Haiku cannot handle complex reasoning
+- the fast lane cannot handle complex reasoning
 - Some "simple looking" tasks require judgment
 - Classification heuristics imperfect (~85% accuracy)
 
 **Performance:**
 - Validation adds 5-15 seconds overhead
-- Escalation doubles quota cost (Haiku + Sonnet)
+- Escalation uses a second sequential pass (the fast lane + the deep rank)
 - Only worthwhile when success rate >50%
 
 ## References
